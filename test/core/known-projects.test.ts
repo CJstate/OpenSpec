@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { promises as fs } from 'fs';
 import { existsSync, readFileSync, realpathSync } from 'fs';
 import os from 'os';
@@ -85,6 +85,22 @@ describe('the list of projects that use OpenSpec', () => {
 
     expect(() => rememberProject(dir)).not.toThrow();
     expect(readKnownProjects()).toEqual([]);
+  });
+
+  it('warns on stderr when the list cannot be written', async () => {
+    const dir = await project('app');
+    await fs.writeFile(path.join(box, 'data'), 'in the way');
+    const warning = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    let messages: string[] = [];
+
+    try {
+      expect(() => rememberProject(dir)).not.toThrow();
+      messages = warning.mock.calls.map(([chunk]) => String(chunk));
+    } finally {
+      warning.mockRestore();
+    }
+
+    expect(messages.join('')).toContain('could not record project in the global list');
   });
 
   it('leaves no draft behind when the list itself cannot be replaced', async () => {

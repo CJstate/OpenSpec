@@ -105,8 +105,12 @@ export function rememberProject(projectPath: string): void {
     draft = `${file}.${process.pid}.tmp`;
     writeFileSync(draft, `${JSON.stringify({ projects: [...kept, project].sort() }, null, 2)}\n`);
     renameSync(draft, file);
-  } catch {
+  } catch (error) {
     // The list is a convenience: the command that ran is not affected.
+    // Report it once on stderr so an automation caller can tell that the
+    // project was not recorded, without changing the command's exit status.
+    const reason = (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ');
+    process.stderr.write(`openspec: could not record project in the global list: ${reason}\n`);
     try {
       if (draft) rmSync(draft, { force: true });
     } catch {
