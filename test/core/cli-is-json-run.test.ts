@@ -147,20 +147,24 @@ describe('shouldDeferCompletionTip', () => {
   }
 
   it('shows the tip on a plain interactive run', () => {
-    expect(shouldDeferCompletionTip(commandFor(['status']), true)).toBe(false);
+    expect(shouldDeferCompletionTip(commandFor(['status']), true, true)).toBe(false);
   });
 
   it('defers when stderr is not a terminal', () => {
-    expect(shouldDeferCompletionTip(commandFor(['status']), false)).toBe(true);
+    expect(shouldDeferCompletionTip(commandFor(['status']), false, true)).toBe(true);
+  });
+
+  it('defers when stdout is not a terminal', () => {
+    expect(shouldDeferCompletionTip(commandFor(['status']), true, false)).toBe(true);
   });
 
   it('defers on a JSON run even with a terminal', () => {
-    expect(shouldDeferCompletionTip(commandFor(['status', '--json']), true)).toBe(true);
+    expect(shouldDeferCompletionTip(commandFor(['status', '--json']), true, true)).toBe(true);
   });
 
   it('defers on the completion commands themselves', () => {
     // isCompletionRun is unit-tested above, but nothing proved the policy
     // function actually consults it.
-    expect(shouldDeferCompletionTip(commandFor(['completion', 'install']), true)).toBe(true);
+    expect(shouldDeferCompletionTip(commandFor(['completion', 'install']), true, true)).toBe(true);
   });
 });

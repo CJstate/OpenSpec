@@ -147,13 +147,23 @@ export function isTabCompletionRun(commandPath: string): boolean {
  * True when the first-run completions tip must be deferred rather than shown.
  *
  * Deferring keeps the tip unconsumed, so it still reaches the user on a later
- * run that can actually carry it. All three cases are runs nobody would read a
- * hint from: JSON output, the completion machinery itself, and a stderr that is
- * not a terminal — pipes and the agent-driven runs that dominate this CLI's
- * usage would otherwise burn the user's one-shot tip into a log nobody opens.
+ * run that can actually carry it. All four cases are runs nobody would read a
+ * hint from: JSON output, the completion machinery itself, and a stderr or
+ * stdout that is not a terminal — pipes and the agent-driven runs that
+ * dominate this CLI's usage would otherwise burn the user's one-shot tip into
+ * a log nobody opens.
  */
-export function shouldDeferCompletionTip(command: Command, stderrIsTty: boolean): boolean {
-  return isJsonRun(command) || isCompletionRun(getCommandPath(command)) || !stderrIsTty;
+export function shouldDeferCompletionTip(
+  command: Command,
+  stderrIsTty: boolean,
+  stdoutIsTty: boolean
+): boolean {
+  return (
+    isJsonRun(command) ||
+    isCompletionRun(getCommandPath(command)) ||
+    !stderrIsTty ||
+    !stdoutIsTty
+  );
 }
 
 program
@@ -243,16 +253,20 @@ program.hook('postAction', async (_thisCommand, actionCommand) => {
     return;
   }
 
-  // Show the first-run shell-completions tip (on stderr, so piped stdout stays
-  // clean). postAction, not preAction: the tip trails the command's own output
-  // instead of pushing an error message or `init`'s setup summary down the
-  // screen. Deferred — not consumed — whenever nobody would read it: JSON runs,
-  // `openspec completion ...`, and a stderr that is not a terminal (agents and
-  // pipes would otherwise silently burn the user's one-shot tip).
+  // Show the first-run shell-completions tip on stdout, so it is not styled as
+  // an error. postAction, not preAction: the tip trails the command's own
+  // output instead of pushing `init`'s setup summary down the screen. Deferred
+  // — not consumed — whenever nobody would read it: JSON runs,
+  // `openspec completion ...`, and a stderr or stdout that is not a terminal
+  // (agents and pipes would otherwise silently burn the user's one-shot tip).
   try {
     const { maybeShowCompletionTip } = await import('../core/completion-tip.js');
     await maybeShowCompletionTip({
-      silent: shouldDeferCompletionTip(actionCommand, Boolean(process.stderr.isTTY)),
+      silent: shouldDeferCompletionTip(
+        actionCommand,
+        Boolean(process.stderr.isTTY),
+        Boolean(process.stdout.isTTY)
+      ),
     });
   } finally {
     // The flush runs even if the hint throws: parse() is synchronous, so a

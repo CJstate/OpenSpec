@@ -9,9 +9,16 @@ import { getGlobalConfigPath } from '../../src/core/global-config.js';
 describe('core/completion-tip', () => {
   let tempDir: string;
   let originalEnv: NodeJS.ProcessEnv;
+  let logSpy: ReturnType<typeof vi.spyOn>;
   let errorSpy: ReturnType<typeof vi.spyOn>;
 
   function printedTip(): boolean {
+    return logSpy.mock.calls.some((call) =>
+      String(call[0] ?? '').includes(COMPLETION_TIP_MESSAGE)
+    );
+  }
+
+  function printedTipOnStderr(): boolean {
     return errorSpy.mock.calls.some((call) =>
       String(call[0] ?? '').includes(COMPLETION_TIP_MESSAGE)
     );
@@ -37,10 +44,12 @@ describe('core/completion-tip', () => {
     delete process.env.ZSH_CUSTOM;
     delete process.env.CI;
     delete process.env.OPENSPEC_NO_COMPLETIONS;
+    logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   afterEach(() => {
+    logSpy.mockRestore();
     errorSpy.mockRestore();
     for (const key of Object.keys(process.env)) {
       delete process.env[key];
@@ -61,11 +70,20 @@ describe('core/completion-tip', () => {
     await maybeShowCompletionTip();
 
     expect(printedTip()).toBe(true);
+    expect(printedTipOnStderr()).toBe(false);
     expect(JSON.parse(fs.readFileSync(getGlobalConfigPath(), 'utf-8')).completionTipSeen).toBe(true);
+  });
+
+  it('prints an informational tip on stdout rather than stderr', async () => {
+    await maybeShowCompletionTip();
+
+    expect(printedTip()).toBe(true);
+    expect(printedTipOnStderr()).toBe(false);
   });
 
   it('does not print the tip again on later runs', async () => {
     await maybeShowCompletionTip();
+    logSpy.mockClear();
     errorSpy.mockClear();
 
     await maybeShowCompletionTip();

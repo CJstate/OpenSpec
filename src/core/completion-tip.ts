@@ -6,8 +6,9 @@
  * no longer emits an `allow-scripts` warning. Completions stay opt-in: the tip
  * only names the command, it never installs anything.
  *
- * The tip goes to stderr, never stdout, so it cannot contaminate piped command
- * output.
+ * The tip goes to stdout when that stream is a terminal, never to stderr, so
+ * an informational hint is not rendered like an error and piped stdout stays
+ * clean.
  *
  * The tip is suppressed when:
  * - CI is set (any value npm/telemetry would treat as CI)
@@ -15,7 +16,8 @@
  * - completions are already installed, or the shell is one the installer would
  *   reject
  * - the caller passes `silent` — JSON runs, `openspec completion ...`, and
- *   non-TTY runs, which are deferred rather than consumed (see `silent`)
+ *   runs with a non-TTY output stream, which are deferred rather than
+ *   consumed (see `silent`)
  */
 import * as fs from 'node:fs';
 import { getGlobalConfigPath } from './global-config.js';
@@ -30,7 +32,7 @@ export interface CompletionTipOptions {
   /**
    * Skip printing without marking the tip as seen, so it still appears on the
    * user's first later run that can safely carry it. Used for runs nobody would
-   * read the tip from: JSON output, and stderr that is not a terminal.
+   * read the tip from: JSON output, and output streams that are not terminals.
    */
   silent?: boolean;
 }
@@ -151,7 +153,7 @@ export async function maybeShowCompletionTip(
     // beats reprinting the tip on every future run.
     await markConfigFlag('completionTipSeen');
     if (decision === 'show') {
-      console.error(`\n${COMPLETION_TIP_MESSAGE}`);
+      console.log(`\n${COMPLETION_TIP_MESSAGE}`);
     }
   } catch {
     // Silent failure - a hint should never break the CLI.
